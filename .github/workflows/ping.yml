@@ -1,0 +1,23 @@
+# MyRoboTaxi status prober — see https://myrobotaxi.app/status
+#
+# This repo exists so the prober runs on unlimited public-repo Actions minutes
+# while the product repos are private. It contains no product code: one curl,
+# every 5 minutes, from infrastructure independent of both the monitored
+# platform (Fly) and the page's host (Vercel).
+name: ping
+on:
+  schedule:
+    - cron: "*/5 * * * *"
+  workflow_dispatch:
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Trigger the status probe
+        run: |
+          code=$(curl -s -o /tmp/out -w "%{http_code}" -m 60 \
+            -H "Authorization: Bearer ${{ secrets.STATUS_CRON_SECRET }}" \
+            https://myrobotaxi.app/api/cron/status)
+          cat /tmp/out
+          [ "$code" = "200" ] || [ "$code" = "429" ] || exit 1
